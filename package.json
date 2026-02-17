@@ -1,0 +1,49 @@
+{
+  "name": "zoobackup",
+  "version": "1.0.0",
+  "description": "ZooBackup - Automatic Database Backup by ZooScripts",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder"
+  },
+  "author": "ZooScripts",
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^33.4.11",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.zooscripts.zoobackup",
+    "productName": "ZooBackup",
+    "win": {
+      "target": "nsis",
+      "icon": "icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": true,
+      "allowToChangeInstallationDirectory": true,
+      "installerIcon": "icon.ico",
+      "uninstallerIcon": "icon.ico",
+      "deleteAppDataOnUninstall": true
+    },
+    "extraResources": [
+      {
+        "from": "bin",
+        "to": "bin",
+        "filter": ["mysqldump.exe", "libmariadb.dll"]
+      },
+      {
+        "from": "detect_heidi.ps1",
+        "to": "detect_heidi.ps1"
+      }
+    ],
+    "files": [
+      "main.js",
+      "preload.js",
+      "index.html",
+      "icon.ico"
+    ]
+  }
+}

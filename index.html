@@ -1,0 +1,822 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>ZooBackup</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+* { margin: 0; padding: 0; font-family: 'Inter', 'Segoe UI', sans-serif; box-sizing: border-box; }
+
+body {
+    background: linear-gradient(180deg, #0a0a16 0%, #0d0d20 50%, #12122a 100%);
+    color: #e0e0e0;
+    min-height: 100vh;
+    overflow-x: hidden;
+}
+
+/* ===== TITLE BAR ===== */
+.titlebar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 8px;
+    height: 32px;
+    background: rgba(6, 6, 16, 0.9);
+    -webkit-app-region: drag;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+    user-select: none;
+}
+.titlebar-title { font-size: 11px; color: #555; font-weight: 600; letter-spacing: 1px; padding-left: 8px; }
+.titlebar-btns { display: flex; -webkit-app-region: no-drag; }
+.titlebar-btn {
+    width: 40px; height: 32px; border: none; background: transparent;
+    color: #666; font-size: 14px; cursor: pointer; display: flex;
+    align-items: center; justify-content: center; transition: all 0.15s;
+}
+.titlebar-btn:hover { background: rgba(255,255,255,0.08); color: #ccc; }
+.titlebar-btn.close:hover { background: #e81123; color: white; }
+
+/* Yellow flash on click */
+.btn:active, .tab:active { background: #FFD700 !important; color: #0a0a16 !important; transition: none; }
+
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #2a2a5a; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #5865F2; }
+
+/* ===== HEADER ===== */
+.header {
+    background: rgba(18, 18, 42, 0.5);
+    backdrop-filter: blur(24px);
+    -webkit-backdrop-filter: blur(24px);
+    padding: 28px 24px;
+    text-align: center;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    position: relative;
+    overflow: hidden;
+}
+.header::before {
+    content: '';
+    position: absolute;
+    top: -50%; left: -50%; width: 200%; height: 200%;
+    background: radial-gradient(ellipse at center, rgba(88, 101, 242, 0.1) 0%, transparent 70%);
+    pointer-events: none;
+}
+.header-icon { font-size: 36px; display: block; margin-bottom: 8px; filter: drop-shadow(0 0 12px rgba(88, 101, 242, 0.5)); position: relative; }
+.header h1 { font-size: 22px; font-weight: 800; color: white; letter-spacing: 2px; text-transform: uppercase; text-shadow: 0 0 20px rgba(88, 101, 242, 0.4); position: relative; }
+.header p { font-size: 11px; color: rgba(255,255,255,0.4); margin-top: 6px; letter-spacing: 3px; text-transform: uppercase; font-weight: 500; position: relative; }
+.header-badge {
+    display: inline-block; background: rgba(88, 101, 242, 0.1); backdrop-filter: blur(10px);
+    border: 1px solid rgba(88, 101, 242, 0.2); padding: 3px 12px; border-radius: 20px;
+    font-size: 10px; color: #5865F2; margin-top: 10px; font-weight: 600; letter-spacing: 1px; position: relative;
+}
+
+/* ===== TABS ===== */
+.tabs {
+    display: flex; padding: 14px 16px; gap: 8px;
+    background: rgba(10, 10, 22, 0.4); backdrop-filter: blur(20px);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+.tab {
+    flex: 1; padding: 12px 0; text-align: center; font-size: 12px; font-weight: 600;
+    color: #555; cursor: pointer; border-radius: 12px;
+    transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+    border: 1px solid rgba(255, 255, 255, 0.04); position: relative;
+    background: rgba(255, 255, 255, 0.02); backdrop-filter: blur(10px);
+}
+.tab:hover { color: #bbb; background: rgba(255, 255, 255, 0.06); border-color: rgba(255, 255, 255, 0.08); box-shadow: 0 4px 15px rgba(0, 0, 0, 0.15); }
+.tab.active {
+    color: #fff; background: rgba(88, 101, 242, 0.12); border-color: rgba(88, 101, 242, 0.25);
+    box-shadow: 0 4px 20px rgba(88, 101, 242, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    backdrop-filter: blur(16px);
+}
+.tab.active::after {
+    content: ''; position: absolute; bottom: -1px; left: 25%; width: 50%; height: 3px;
+    background: linear-gradient(90deg, transparent, #5865F2, transparent); border-radius: 3px;
+    box-shadow: 0 0 12px rgba(88, 101, 242, 0.6), 0 0 24px rgba(88, 101, 242, 0.2);
+}
+.tab.active .tab-icon { filter: drop-shadow(0 0 6px rgba(88, 101, 242, 0.5)); }
+.tab-icon { font-size: 15px; display: block; margin-bottom: 3px; transition: filter 0.3s ease; }
+.tab-text { font-size: 10px; letter-spacing: 0.8px; }
+
+/* ===== PAGES ===== */
+.page { display: none; padding: 16px; }
+.page.active { display: block; }
+
+/* ===== CARDS ===== */
+.card {
+    background: rgba(18, 18, 40, 0.35); backdrop-filter: blur(20px);
+    border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 16px;
+    padding: 18px; margin-bottom: 14px;
+    transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+.card:hover { border-color: rgba(88, 101, 242, 0.15); box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3), 0 0 20px rgba(88, 101, 242, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.06); }
+.card-title { font-size: 13px; font-weight: 700; color: #8b92f5; margin-bottom: 14px; display: flex; align-items: center; letter-spacing: 0.5px; }
+.card-title span { margin-right: 10px; font-size: 18px; filter: drop-shadow(0 0 4px rgba(88, 101, 242, 0.3)); }
+
+/* ===== STATUS BAR ===== */
+.status-bar {
+    display: flex; align-items: center; justify-content: center; padding: 12px 16px;
+    border-radius: 12px; margin-bottom: 14px; font-size: 13px; font-weight: 600;
+    letter-spacing: 0.3px; backdrop-filter: blur(12px);
+}
+.status-on { background: rgba(87, 242, 135, 0.06); color: #57F287; border: 1px solid rgba(87, 242, 135, 0.15); box-shadow: inset 0 1px 0 rgba(87, 242, 135, 0.05); }
+.status-off { background: rgba(88, 101, 242, 0.06); color: #7983f5; border: 1px solid rgba(88, 101, 242, 0.15); box-shadow: inset 0 1px 0 rgba(88, 101, 242, 0.05); }
+.status-dot { width: 10px; height: 10px; border-radius: 50%; margin-right: 12px; display: inline-block; }
+.dot-on { background: #57F287; box-shadow: 0 0 8px #57F287, 0 0 16px rgba(87, 242, 135, 0.3); animation: pulse-green 2s ease-in-out infinite; }
+.dot-off { background: #5865F2; box-shadow: 0 0 6px rgba(88, 101, 242, 0.5); }
+@keyframes pulse-green {
+    0%, 100% { box-shadow: 0 0 8px #57F287, 0 0 16px rgba(87, 242, 135, 0.3); }
+    50% { box-shadow: 0 0 12px #57F287, 0 0 24px rgba(87, 242, 135, 0.5); }
+}
+
+/* ===== BUTTONS ===== */
+.btn {
+    width: 100%; padding: 12px 16px; border: 1px solid rgba(255, 255, 255, 0.08);
+    font-size: 13px; font-weight: 600; cursor: pointer; color: white; border-radius: 10px;
+    margin-bottom: 8px; text-align: center; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    letter-spacing: 0.3px; position: relative; overflow: hidden; backdrop-filter: blur(12px);
+}
+.btn:hover { transform: translateY(-2px); box-shadow: 0 8px 25px rgba(0, 0, 0, 0.3); }
+.btn:active { transform: translateY(0); }
+.btn-row { display: flex; gap: 8px; }
+.btn-row .btn { flex: 1; }
+
+.btn-red { background: rgba(248, 81, 73, 0.2); border-color: rgba(248, 81, 73, 0.25); box-shadow: 0 4px 15px rgba(248, 81, 73, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.06); }
+.btn-red:hover { background: rgba(248, 81, 73, 0.3); border-color: rgba(248, 81, 73, 0.35); box-shadow: 0 8px 25px rgba(248, 81, 73, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.08); }
+.btn-green { background: rgba(59, 165, 93, 0.2); border-color: rgba(59, 165, 93, 0.25); box-shadow: 0 4px 15px rgba(59, 165, 93, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.06); }
+.btn-green:hover { background: rgba(59, 165, 93, 0.3); border-color: rgba(59, 165, 93, 0.35); }
+.btn-pink { background: rgba(123, 104, 238, 0.2); border-color: rgba(123, 104, 238, 0.25); box-shadow: 0 4px 15px rgba(123, 104, 238, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.06); }
+.btn-pink:hover { background: rgba(123, 104, 238, 0.3); border-color: rgba(123, 104, 238, 0.35); }
+.btn-mint { background: rgba(87, 242, 135, 0.15); color: #57F287; border-color: rgba(87, 242, 135, 0.25); box-shadow: 0 4px 15px rgba(87, 242, 135, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.06); }
+.btn-mint:hover { background: rgba(87, 242, 135, 0.25); border-color: rgba(87, 242, 135, 0.35); }
+.btn-orange { background: rgba(255, 107, 0, 0.2); border-color: rgba(255, 107, 0, 0.25); box-shadow: 0 4px 15px rgba(255, 107, 0, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.06); }
+.btn-orange:hover { background: rgba(255, 107, 0, 0.3); border-color: rgba(255, 107, 0, 0.35); }
+.btn-dark { background: rgba(255, 255, 255, 0.03); color: #888; border: 1px solid rgba(255, 255, 255, 0.06); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03); }
+.btn-dark:hover { background: rgba(255, 255, 255, 0.07); color: #bbb; border-color: rgba(255, 255, 255, 0.1); box-shadow: 0 4px 15px rgba(0, 0, 0, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.05); }
+
+/* ===== SECTION DIVIDER ===== */
+.section-divider { height: 1px; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.06), transparent); margin: 16px 0; }
+
+/* ===== FORM INPUTS ===== */
+.input-group { margin-bottom: 10px; }
+.input-label {
+    font-size: 11px; color: #8b92f5; font-weight: 600;
+    letter-spacing: 0.5px; margin-bottom: 4px; display: block;
+}
+.input-field {
+    width: 100%; padding: 10px 14px;
+    background: rgba(8, 8, 18, 0.5); backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px;
+    color: #e0e0e0; font-size: 13px; font-family: 'Inter', 'Segoe UI', sans-serif;
+    outline: none; transition: all 0.3s;
+}
+.input-field:focus {
+    border-color: rgba(88, 101, 242, 0.4);
+    box-shadow: 0 0 12px rgba(88, 101, 242, 0.15);
+}
+.input-field::placeholder { color: #444; }
+.input-field:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.input-row { display: flex; gap: 10px; }
+.input-row .input-group { flex: 1; }
+.input-row .input-group.small { flex: 0 0 100px; }
+
+.select-field {
+    width: 100%; padding: 10px 14px;
+    background: rgba(8, 8, 18, 0.5); backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px;
+    color: #e0e0e0; font-size: 13px; font-family: 'Inter', 'Segoe UI', sans-serif;
+    outline: none; transition: all 0.3s; cursor: pointer;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%23666' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+}
+.select-field:focus {
+    border-color: rgba(88, 101, 242, 0.4);
+    box-shadow: 0 0 12px rgba(88, 101, 242, 0.15);
+}
+.select-field option { background: #12122a; color: #e0e0e0; }
+
+/* ===== HISTORY LIST ===== */
+.history-list { max-height: 280px; overflow-y: auto; }
+.history-item {
+    display: flex; align-items: center; padding: 10px 12px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+    font-size: 12px; transition: all 0.2s; border-radius: 8px;
+}
+.history-item:hover { background: rgba(255, 255, 255, 0.03); }
+.history-icon { color: #5865F2; margin-right: 10px; font-size: 16px; }
+.history-info { flex: 1; min-width: 0; }
+.history-name { color: #b0b0c0; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 11px; }
+.history-meta { color: #555; font-size: 10px; margin-top: 2px; }
+.history-size { color: #57F287; font-size: 11px; font-weight: 600; margin-right: 12px; white-space: nowrap; }
+.history-delete {
+    color: #f85149; cursor: pointer; font-size: 14px;
+    opacity: 0.4; transition: opacity 0.2s; padding: 4px 8px;
+}
+.history-delete:hover { opacity: 1; }
+
+.history-empty { text-align: center; color: #444; font-size: 12px; padding: 30px 0; }
+
+/* ===== WARN ===== */
+.warn { background: rgba(255, 107, 0, 0.06); backdrop-filter: blur(12px); border: 1px solid rgba(255, 107, 0, 0.15); border-radius: 10px; padding: 12px; margin-bottom: 14px; font-size: 11px; color: #FFB347; text-align: center; font-weight: 500; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03); }
+
+/* ===== LOG ===== */
+.log-container { padding: 0 16px 10px; }
+.log-header { font-size: 10px; color: #444; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; margin-bottom: 6px; padding-left: 2px; }
+.log { background: rgba(8, 8, 18, 0.4); backdrop-filter: blur(16px); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 12px; padding: 12px; font-size: 11px; color: #7ee787; height: 80px; overflow-y: auto; font-family: 'Consolas', 'Courier New', monospace; line-height: 1.6; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.02); }
+.err { color: #f85149; }
+.inf { color: #58a6ff; }
+.wrn { color: #FF6B00; }
+
+/* ===== FOOTER ===== */
+.footer { text-align: center; padding: 14px; font-size: 10px; color: #2a2a4a; border-top: 1px solid rgba(255, 255, 255, 0.04); letter-spacing: 0.5px; font-weight: 500; backdrop-filter: blur(10px); }
+
+/* ===== LAST BACKUP INFO ===== */
+.last-backup-box {
+    background: rgba(8, 8, 18, 0.3); border: 1px solid rgba(255, 255, 255, 0.04);
+    border-radius: 10px; padding: 12px; font-size: 12px; color: #666;
+}
+.last-backup-box .lb-label { font-size: 10px; color: #555; font-weight: 600; letter-spacing: 0.5px; }
+.last-backup-box .lb-value { color: #b0b0c0; margin-top: 2px; font-weight: 500; }
+.last-backup-box .lb-value.success { color: #57F287; }
+
+/* ===== PROGRESS ===== */
+.backup-progress {
+    display: none; align-items: center; justify-content: center;
+    padding: 16px; gap: 12px;
+}
+.backup-progress.active { display: flex; }
+.spinner {
+    width: 20px; height: 20px; border: 2px solid rgba(88, 101, 242, 0.2);
+    border-top-color: #5865F2; border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.progress-text { font-size: 12px; color: #8b92f5; font-weight: 500; }
+
+/* ===== COUNTDOWN TIMER ===== */
+.countdown-bar {
+    display: flex; align-items: center; justify-content: center;
+    padding: 10px 16px; border-radius: 10px; margin-bottom: 14px;
+    font-size: 13px; font-weight: 500; color: #FFB347;
+    background: rgba(255, 179, 71, 0.06);
+    border: 1px solid rgba(255, 179, 71, 0.12);
+    letter-spacing: 0.3px; backdrop-filter: blur(12px);
+}
+.countdown-icon { margin-right: 8px; font-size: 16px; }
+.countdown-time {
+    font-family: 'Consolas', 'Courier New', monospace;
+    font-size: 16px; font-weight: 700; color: #FFD700;
+    margin-left: 4px; letter-spacing: 1px;
+    text-shadow: 0 0 8px rgba(255, 215, 0, 0.3);
+}
+</style>
+</head>
+<body>
+
+<!-- Title Bar -->
+<div class="titlebar">
+    <span class="titlebar-title">ZOOBACKUP</span>
+    <div class="titlebar-btns">
+        <button class="titlebar-btn" onclick="zoo.minimize()">&#8722;</button>
+        <button class="titlebar-btn close" onclick="zoo.close()">&#10005;</button>
+    </div>
+</div>
+
+<!-- Header -->
+<div class="header">
+    <span class="header-icon">&#128451;</span>
+    <h1>ZooBackup</h1>
+    <p>Automatic Database Backup</p>
+    <div class="header-badge">v1.0 &bull; ZooScripts</div>
+</div>
+
+<!-- Tabs -->
+<div class="tabs">
+    <div class="tab active" onclick="switchTab(0)">
+        <span class="tab-icon">&#128268;</span>
+        <span class="tab-text">CONNECTION</span>
+    </div>
+    <div class="tab" onclick="switchTab(1)">
+        <span class="tab-icon">&#128190;</span>
+        <span class="tab-text">BACKUP</span>
+    </div>
+    <div class="tab" onclick="switchTab(2)">
+        <span class="tab-icon">&#128203;</span>
+        <span class="tab-text">HISTORY</span>
+    </div>
+</div>
+
+<!-- ===== TAB 1: CONNECTION ===== -->
+<div class="page active" id="page0">
+    <div class="card">
+        <div class="card-title"><span>&#128268;</span> Connection Details</div>
+
+        <button class="btn btn-orange" onclick="detectHeidi()">&#128269; Auto-Detect from HeidiSQL</button>
+
+        <div class="section-divider"></div>
+
+        <div class="input-row">
+            <div class="input-group">
+                <label class="input-label">HOST / IP ADDRESS</label>
+                <input class="input-field" id="inputHost" type="text" placeholder="e.g. 192.168.1.100">
+            </div>
+            <div class="input-group small">
+                <label class="input-label">PORT</label>
+                <input class="input-field" id="inputPort" type="text" placeholder="3306" value="3306">
+            </div>
+        </div>
+
+        <div class="input-group">
+            <label class="input-label">USERNAME</label>
+            <input class="input-field" id="inputUser" type="text" placeholder="e.g. root">
+        </div>
+
+        <div class="input-group">
+            <label class="input-label">PASSWORD</label>
+            <input class="input-field" id="inputPass" type="password" placeholder="Enter password">
+        </div>
+
+        <div class="input-group">
+            <label class="input-label">DATABASE NAME</label>
+            <input class="input-field" id="inputDB" type="text" placeholder="e.g. vorpcore_40523a">
+        </div>
+
+        <button class="btn btn-pink" onclick="testConnection()">&#128268; Test Connection</button>
+
+        <div class="section-divider"></div>
+
+        <div class="card-title"><span>&#128193;</span> Backup Location</div>
+        <div class="input-row">
+            <div class="input-group" style="flex:1">
+                <input class="input-field" id="inputFolder" type="text" placeholder="Click Browse to select folder..." readonly>
+            </div>
+            <button class="btn btn-dark" style="width:auto;padding:10px 20px;margin:0;align-self:flex-end;flex-shrink:0" onclick="browseFolder()">Browse</button>
+        </div>
+        <button class="btn btn-dark" onclick="openBackupFolder()" style="margin-top:8px">&#128194; Open Backup Folder</button>
+
+        <div class="section-divider"></div>
+
+        <button class="btn btn-green" onclick="saveSettings()">&#128190; Save Settings</button>
+    </div>
+</div>
+
+<!-- ===== TAB 2: BACKUP ===== -->
+<div class="page" id="page1">
+    <div class="card">
+        <div id="autoStatus" class="status-bar status-off">
+            <span class="status-dot dot-off"></span> Auto-Backup: Inactive
+        </div>
+
+        <div id="countdownBar" class="countdown-bar" style="display:none">
+            <span class="countdown-icon">&#9202;</span>
+            <span>Next backup in: </span>
+            <span id="countdownTime" class="countdown-time">00:00</span>
+        </div>
+
+        <div class="card-title"><span>&#9889;</span> Manual Backup</div>
+        <button class="btn btn-mint" onclick="manualBackup()">&#128190; Backup Now</button>
+
+        <div class="backup-progress" id="backupProgress">
+            <div class="spinner"></div>
+            <span class="progress-text">Backing up database...</span>
+        </div>
+
+        <div class="section-divider"></div>
+
+        <div class="card-title"><span>&#128337;</span> Auto-Backup Schedule</div>
+        <div class="input-group">
+            <label class="input-label">INTERVAL</label>
+            <select class="select-field" id="selectInterval">
+                <option value="0">Disabled</option>
+                <option value="300000">Every 5 Minutes</option>
+                <option value="900000">Every 15 Minutes</option>
+                <option value="1800000">Every 30 Minutes</option>
+                <option value="3600000">Every 1 Hour</option>
+            </select>
+        </div>
+        <div class="btn-row">
+            <button class="btn btn-green" onclick="startAutoBackup()">&#9654; Start</button>
+            <button class="btn btn-red" onclick="stopAutoBackup()">&#9724; Stop</button>
+        </div>
+
+        <div class="section-divider"></div>
+
+        <div class="card-title"><span>&#128736;</span> Backup Mode</div>
+        <div class="input-group">
+            <label class="input-label">MODE</label>
+            <select class="select-field" id="selectMode" onchange="onModeChange()">
+                <option value="keep_all">Keep All Backups</option>
+                <option value="keep_n">Keep Last N Backups</option>
+                <option value="overwrite">Overwrite (Single File)</option>
+            </select>
+        </div>
+        <div class="input-group" id="keepNGroup" style="display:none">
+            <label class="input-label">KEEP LAST</label>
+            <select class="select-field" id="selectKeepN">
+                <option value="3">3 Backups</option>
+                <option value="5" selected>5 Backups</option>
+                <option value="10">10 Backups</option>
+                <option value="20">20 Backups</option>
+                <option value="50">50 Backups</option>
+            </select>
+        </div>
+
+        <div class="section-divider"></div>
+
+        <div class="card-title"><span>&#128203;</span> Last Backup</div>
+        <div class="last-backup-box" id="lastBackupInfo">
+            <div class="lb-label">STATUS</div>
+            <div class="lb-value">No backups yet</div>
+        </div>
+    </div>
+</div>
+
+<!-- ===== TAB 3: HISTORY ===== -->
+<div class="page" id="page2">
+    <div class="card">
+        <div class="card-title"><span>&#128203;</span> Backup History</div>
+        <div class="btn-row" style="margin-bottom:12px">
+            <button class="btn btn-dark" onclick="refreshHistory()">&#8634; Refresh</button>
+            <button class="btn btn-dark" onclick="openBackupFolder()">&#128194; Open Folder</button>
+        </div>
+        <div class="history-list" id="historyList">
+            <div class="history-empty">No backups found</div>
+        </div>
+    </div>
+</div>
+
+<!-- Log -->
+<div class="log-container">
+    <div class="log-header">&#128203; Activity Log</div>
+    <div class="log" id="statusLog">
+        <div class="inf">&gt; Ready - ZooBackup v1.0</div>
+    </div>
+</div>
+
+<!-- Footer -->
+<div class="footer">ZooBackup v1.0 &bull; ZooScripts &bull; 2025</div>
+
+<script>
+// ===== HELPERS =====
+const $ = id => document.getElementById(id);
+let autoTimer = null;
+let countdownTimer = null;
+let nextBackupTime = 0;
+let isBackingUp = false;
+
+function addLog(msg, type = '') {
+    const log = $('statusLog');
+    const div = document.createElement('div');
+    if (type) div.className = type;
+    const now = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    div.textContent = `[${now}] ${msg}`;
+    log.appendChild(div);
+    log.scrollTop = log.scrollHeight;
+}
+
+function formatSize(bytes) {
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
+    return (bytes / 1048576).toFixed(2) + ' MB';
+}
+
+function formatDate(isoStr) {
+    const d = new Date(isoStr);
+    return d.toLocaleString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
+// ===== AUTO-DETECT HEIDISQL =====
+async function detectHeidi() {
+    addLog('Detecting HeidiSQL sessions...', 'inf');
+    try {
+        const sessions = await zoo.detectHeidi();
+        if (!sessions || sessions.length === 0) {
+            addLog('HeidiSQL not found or no saved sessions!', 'err');
+            return;
+        }
+        // Use first session (or if multiple, use the one with a database)
+        const session = sessions.find(s => s.database) || sessions[0];
+        $('inputHost').value = session.host || '';
+        $('inputPort').value = session.port || '3306';
+        $('inputUser').value = session.user || '';
+        $('inputPass').value = session.password || '';
+        $('inputDB').value = session.database || '';
+        addLog('Detected: ' + session.name + ' (' + session.host + ':' + session.port + ' / ' + session.database + ')', 'inf');
+        addLog('Fields filled! Review and click Save Settings.', 'inf');
+    } catch (err) {
+        addLog('Detection failed: ' + err, 'err');
+    }
+}
+
+// ===== TABS =====
+function switchTab(idx) {
+    document.querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('active', i === idx));
+    document.querySelectorAll('.page').forEach((p, i) => p.classList.toggle('active', i === idx));
+    if (idx === 2) refreshHistory();
+}
+
+// ===== SETTINGS =====
+function getConfig() {
+    return {
+        host: $('inputHost').value.trim(),
+        port: $('inputPort').value.trim() || '3306',
+        user: $('inputUser').value.trim(),
+        password: $('inputPass').value,
+        database: $('inputDB').value.trim(),
+        outputPath: $('inputFolder').value.trim(),
+        mode: $('selectMode').value,
+        keepCount: parseInt($('selectKeepN').value) || 5
+    };
+}
+
+function onModeChange() {
+    $('keepNGroup').style.display = $('selectMode').value === 'keep_n' ? 'block' : 'none';
+}
+
+function validateConfig(config) {
+    if (!config.host) { addLog('Enter Host/IP address!', 'err'); return false; }
+    if (!config.user) { addLog('Enter Username!', 'err'); return false; }
+    if (!config.database) { addLog('Enter Database name!', 'err'); return false; }
+    if (!config.outputPath) { addLog('Select a backup folder first!', 'err'); return false; }
+    return true;
+}
+
+async function saveSettings() {
+    const config = getConfig();
+    const settings = {
+        connection: {
+            host: config.host,
+            port: config.port,
+            user: config.user,
+            password: btoa(config.password),
+            database: config.database
+        },
+        backupFolder: config.outputPath,
+        autoBackup: {
+            enabled: autoTimer !== null,
+            interval: parseInt($('selectInterval').value) || 0
+        },
+        backupMode: $('selectMode').value,
+        keepCount: parseInt($('selectKeepN').value) || 5
+    };
+    await zoo.saveSettings(settings);
+    addLog('Settings saved!', 'inf');
+}
+
+async function loadSettings() {
+    const settings = await zoo.loadSettings();
+    if (!settings) return;
+    if (settings.connection) {
+        $('inputHost').value = settings.connection.host || '';
+        $('inputPort').value = settings.connection.port || '3306';
+        $('inputUser').value = settings.connection.user || '';
+        $('inputPass').value = settings.connection.password ? atob(settings.connection.password) : '';
+        $('inputDB').value = settings.connection.database || '';
+    }
+    if (settings.backupFolder) {
+        $('inputFolder').value = settings.backupFolder;
+    }
+    if (settings.autoBackup) {
+        $('selectInterval').value = settings.autoBackup.interval || '0';
+        if (settings.autoBackup.enabled && settings.autoBackup.interval > 0) {
+            startAutoBackup();
+        }
+    }
+    if (settings.backupMode) {
+        $('selectMode').value = settings.backupMode;
+        onModeChange();
+    }
+    if (settings.keepCount) {
+        $('selectKeepN').value = settings.keepCount;
+    }
+    if (settings.lastBackup) {
+        updateLastBackup(settings.lastBackup);
+    }
+    addLog('Settings loaded', 'inf');
+}
+
+// ===== CONNECTION TEST =====
+async function testConnection() {
+    const config = getConfig();
+    if (!config.host || !config.user || !config.database) {
+        addLog('Fill in Host, Username, and Database first!', 'err');
+        return;
+    }
+    addLog('Testing connection...', 'inf');
+    try {
+        const result = await zoo.testConnection(config);
+        if (result.success) {
+            addLog('Connection successful! Database found.', 'inf');
+        } else {
+            addLog('Connection failed: ' + result.error, 'err');
+        }
+    } catch (err) {
+        addLog('Connection error: ' + err, 'err');
+    }
+}
+
+// ===== BROWSE FOLDER =====
+async function browseFolder() {
+    const folder = await zoo.selectFolder();
+    if (folder) {
+        $('inputFolder').value = folder;
+        addLog('Backup folder: ' + folder, 'inf');
+    }
+}
+
+async function openBackupFolder() {
+    const folder = $('inputFolder').value;
+    if (folder) {
+        await zoo.openFolder(folder);
+    } else {
+        addLog('No backup folder selected!', 'err');
+    }
+}
+
+// ===== BACKUP =====
+async function manualBackup() {
+    if (isBackingUp) {
+        addLog('Backup already in progress...', 'wrn');
+        return;
+    }
+    const config = getConfig();
+    if (!validateConfig(config)) return;
+
+    isBackingUp = true;
+    $('backupProgress').classList.add('active');
+    addLog('Starting backup of "' + config.database + '"...', 'inf');
+
+    try {
+        const result = await zoo.runBackup(config);
+        if (result.success) {
+            addLog('Backup complete: ' + result.filename + ' (' + formatSize(result.size) + ')', 'inf');
+            if (result.warning) {
+                addLog('Warning: ' + result.warning, 'wrn');
+            }
+            const lastInfo = {
+                time: new Date().toISOString(),
+                filename: result.filename,
+                size: result.size
+            };
+            updateLastBackup(lastInfo);
+            // Save last backup info
+            const settings = await zoo.loadSettings() || {};
+            settings.lastBackup = lastInfo;
+            await zoo.saveSettings(settings);
+
+            // Cleanup old backups if mode is keep_n
+            if (config.mode === 'keep_n') {
+                const cleanup = await zoo.cleanupBackups({
+                    folderPath: config.outputPath,
+                    database: config.database,
+                    keepCount: config.keepCount
+                });
+                if (cleanup.deleted > 0) {
+                    addLog('Cleaned up ' + cleanup.deleted + ' old backup(s)', 'inf');
+                }
+            }
+        } else {
+            addLog('Backup failed: ' + result.error, 'err');
+        }
+    } catch (err) {
+        addLog('Backup error: ' + err, 'err');
+    }
+
+    isBackingUp = false;
+    $('backupProgress').classList.remove('active');
+
+    // Reset countdown after backup
+    if (autoTimer) {
+        nextBackupTime = Date.now() + parseInt($('selectInterval').value);
+    }
+}
+
+function updateLastBackup(info) {
+    const box = $('lastBackupInfo');
+    box.innerHTML = `
+        <div class="lb-label">LAST BACKUP</div>
+        <div class="lb-value success">${info.filename}</div>
+        <div style="margin-top:6px">
+            <span class="lb-label">SIZE: </span><span class="lb-value">${formatSize(info.size)}</span>
+            &nbsp;&nbsp;
+            <span class="lb-label">TIME: </span><span class="lb-value">${formatDate(info.time)}</span>
+        </div>
+    `;
+}
+
+// ===== AUTO BACKUP =====
+function startAutoBackup() {
+    const interval = parseInt($('selectInterval').value);
+    if (!interval) {
+        addLog('Select an interval first!', 'err');
+        return;
+    }
+    const config = getConfig();
+    if (!validateConfig(config)) return;
+
+    stopAutoBackup(true);
+
+    const mins = interval / 60000;
+    const label = mins >= 60 ? (mins / 60) + ' hour' : mins + ' min';
+
+    autoTimer = setInterval(() => manualBackup(), interval);
+    addLog('Auto-backup started (every ' + label + ')', 'inf');
+
+    // Start countdown timer
+    nextBackupTime = Date.now() + interval;
+    updateCountdown();
+    countdownTimer = setInterval(updateCountdown, 1000);
+    $('countdownBar').style.display = 'flex';
+
+    $('autoStatus').className = 'status-bar status-on';
+    $('autoStatus').innerHTML = '<span class="status-dot dot-on"></span> Auto-Backup: Active (every ' + label + ')';
+
+    // Run first backup immediately
+    manualBackup();
+
+    // Save state
+    saveSettings();
+}
+
+function stopAutoBackup(silent) {
+    if (autoTimer) {
+        clearInterval(autoTimer);
+        autoTimer = null;
+        if (!silent) {
+            addLog('Auto-backup stopped', 'inf');
+            saveSettings();
+        }
+    }
+    // Stop countdown
+    if (countdownTimer) {
+        clearInterval(countdownTimer);
+        countdownTimer = null;
+    }
+    $('countdownBar').style.display = 'none';
+
+    $('autoStatus').className = 'status-bar status-off';
+    $('autoStatus').innerHTML = '<span class="status-dot dot-off"></span> Auto-Backup: Inactive';
+}
+
+function updateCountdown() {
+    const remaining = Math.max(0, nextBackupTime - Date.now());
+    const mins = Math.floor(remaining / 60000);
+    const secs = Math.floor((remaining % 60000) / 1000);
+    $('countdownTime').textContent =
+        String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0');
+}
+
+// ===== HISTORY =====
+async function refreshHistory() {
+    const folder = $('inputFolder').value;
+    if (!folder) {
+        $('historyList').innerHTML = '<div class="history-empty">Select a backup folder first</div>';
+        return;
+    }
+
+    const files = await zoo.listBackups(folder);
+    if (!files || files.length === 0) {
+        $('historyList').innerHTML = '<div class="history-empty">No backup files found</div>';
+        return;
+    }
+
+    $('historyList').innerHTML = files.map(f => `
+        <div class="history-item">
+            <span class="history-icon">&#128451;</span>
+            <div class="history-info">
+                <div class="history-name">${f.name}</div>
+                <div class="history-meta">${formatDate(f.date)}</div>
+            </div>
+            <span class="history-size">${formatSize(f.size)}</span>
+            <span class="history-delete" onclick="deleteBackup('${f.path.replace(/\\/g, '\\\\')}', '${f.name}')" title="Delete">&#128465;</span>
+        </div>
+    `).join('');
+}
+
+async function deleteBackup(filePath, name) {
+    const ok = await zoo.deleteBackup(filePath);
+    if (ok) {
+        addLog('Deleted: ' + name, 'inf');
+        refreshHistory();
+    } else {
+        addLog('Failed to delete: ' + name, 'err');
+    }
+}
+
+// ===== TRAY BACKUP =====
+zoo.onTrayBackup(() => {
+    manualBackup();
+});
+
+// ===== INIT =====
+window.addEventListener('DOMContentLoaded', () => {
+    loadSettings();
+});
+</script>
+</body>
+</html>
