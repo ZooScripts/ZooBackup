@@ -2,6 +2,35 @@ const { app, BrowserWindow, ipcMain, Tray, Menu, dialog, shell } = require('elec
 const { execFile, execSync } = require('child_process');
 const path = require('path');
 const fs = require('fs');
+const crypto = require('crypto');
+
+// ===== AES-256 ENCRYPTION =====
+const ENC_ALGO = 'aes-256-gcm';
+function getEncKey() {
+  const id = (process.env.COMPUTERNAME || 'Zoo') + '-' + (process.env.USERNAME || 'u') + '-ZooBackup-2025';
+  return crypto.createHash('sha256').update(id).digest();
+}
+function encryptText(text) {
+  if (!text) return '';
+  const iv = crypto.randomBytes(16);
+  const cipher = crypto.createCipheriv(ENC_ALGO, getEncKey(), iv);
+  let enc = cipher.update(text, 'utf8', 'hex');
+  enc += cipher.final('hex');
+  return iv.toString('hex') + ':' + cipher.getAuthTag().toString('hex') + ':' + enc;
+}
+function decryptText(data) {
+  if (!data) return '';
+  try {
+    if (!data.includes(':')) { try { return Buffer.from(data, 'base64').toString('utf8'); } catch(e) { return ''; } }
+    const p = data.split(':');
+    if (p.length !== 3) return '';
+    const decipher = crypto.createDecipheriv(ENC_ALGO, getEncKey(), Buffer.from(p[0], 'hex'));
+    decipher.setAuthTag(Buffer.from(p[1], 'hex'));
+    let dec = decipher.update(p[2], 'hex', 'utf8');
+    dec += decipher.final('utf8');
+    return dec;
+  } catch(e) { return ''; }
+}
 
 // ===== SINGLE INSTANCE =====
 const gotLock = app.requestSingleInstanceLock();
@@ -48,7 +77,7 @@ function createWindow() {
     { type: 'separator' },
     { label: 'Exit', click: () => { app.isQuitting = true; app.quit(); } }
   ]);
-  tray.setToolTip('ZooBackup v1.0');
+  tray.setToolTip('ZooBackup v1.0.1');
   tray.setContextMenu(trayMenu);
 
   tray.on('click', () => {
@@ -88,7 +117,7 @@ ipcMain.handle('load-settings', async () => {
 ipcMain.handle('save-settings', async (e, settings) => {
   const dir = path.dirname(getSettingsPath());
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(getSettingsPath(), JSON.stringify(settings, null, 2), 'utf8');
+  fs.writeFileSync(getSettingsPath(), JSON.stringify(settings, null, 2), { encoding: 'utf8', mode: 0o600 });
   return true;
 });
 
@@ -117,9 +146,9 @@ ipcMain.handle('run-backup', async (e, config) => {
       fs.mkdirSync(config.outputPath, { recursive: true });
     }
 
-    // Write temp config file for password security
-    const tmpCnf = path.join(app.getPath('temp'), 'zoo_db_' + Date.now() + '.cnf');
-    fs.writeFileSync(tmpCnf, `[client]\nuser=${config.user}\npassword=${config.password}\nhost=${config.host}\nport=${config.port}\n`, 'utf8');
+    // Write temp config file with secure random name and restricted permissions
+    const tmpCnf = path.join(app.getPath('temp'), 'zoo_' + crypto.randomBytes(16).toString('hex') + '.cnf');
+    fs.writeFileSync(tmpCnf, `[client]\nuser=${config.user}\npassword=${config.password}\nhost=${config.host}\nport=${config.port}\n`, { encoding: 'utf8', mode: 0o600 });
 
     const args = [
       '--defaults-extra-file=' + tmpCnf,
@@ -152,8 +181,8 @@ ipcMain.handle('run-backup', async (e, config) => {
 ipcMain.handle('test-connection', async (e, config) => {
   return new Promise((resolve) => {
     const dumpPath = getMysqldumpPath();
-    const tmpCnf = path.join(app.getPath('temp'), 'zoo_test_' + Date.now() + '.cnf');
-    fs.writeFileSync(tmpCnf, `[client]\nuser=${config.user}\npassword=${config.password}\nhost=${config.host}\nport=${config.port}\n`, 'utf8');
+    const tmpCnf = path.join(app.getPath('temp'), 'zoo_' + crypto.randomBytes(16).toString('hex') + '.cnf');
+    fs.writeFileSync(tmpCnf, `[client]\nuser=${config.user}\npassword=${config.password}\nhost=${config.host}\nport=${config.port}\n`, { encoding: 'utf8', mode: 0o600 });
 
     const args = [
       '--defaults-extra-file=' + tmpCnf,
@@ -262,6 +291,10 @@ ipcMain.handle('detect-heidi', async () => {
     return [];
   }
 });
+
+// ===== ENCRYPTION API =====
+ipcMain.handle('encrypt-password', async (e, text) => encryptText(text));
+ipcMain.handle('decrypt-password', async (e, data) => decryptText(data));
 
 // ===== APP VERSION =====
 ipcMain.handle('get-version', async () => {

@@ -2,6 +2,7 @@
 <html>
 <head>
 <meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'self' 'unsafe-inline'; img-src 'self' data:;">
 <title>ZooBackup</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
@@ -292,7 +293,7 @@ body {
     <span class="header-icon">&#128451;</span>
     <h1>ZooBackup</h1>
     <p>Automatic Database Backup</p>
-    <div class="header-badge">v1.0 &bull; ZooScripts</div>
+    <div class="header-badge">v1.0.1 &bull; ZooScripts &bull; &#128274; Secured</div>
 </div>
 
 <!-- Tabs -->
@@ -454,12 +455,12 @@ body {
 <div class="log-container">
     <div class="log-header">&#128203; Activity Log</div>
     <div class="log" id="statusLog">
-        <div class="inf">&gt; Ready - ZooBackup v1.0</div>
+        <div class="inf">&gt; Ready - ZooBackup v1.0.1 (Secured)</div>
     </div>
 </div>
 
 <!-- Footer -->
-<div class="footer">ZooBackup v1.0 &bull; ZooScripts &bull; 2025</div>
+<div class="footer">ZooBackup v1.0.1 &bull; ZooScripts &bull; 2025 &bull; &#128274; AES-256 Encrypted</div>
 
 <script>
 // ===== HELPERS =====
@@ -540,20 +541,26 @@ function onModeChange() {
 
 function validateConfig(config) {
     if (!config.host) { addLog('Enter Host/IP address!', 'err'); return false; }
+    if (!/^[a-zA-Z0-9._:-]+$/.test(config.host)) { addLog('Invalid Host! Only letters, numbers, dots, colons allowed.', 'err'); return false; }
+    const portNum = parseInt(config.port);
+    if (isNaN(portNum) || portNum < 1 || portNum > 65535) { addLog('Invalid Port! Must be 1-65535.', 'err'); return false; }
     if (!config.user) { addLog('Enter Username!', 'err'); return false; }
+    if (!/^[a-zA-Z0-9_@.-]+$/.test(config.user)) { addLog('Invalid Username! Special characters not allowed.', 'err'); return false; }
     if (!config.database) { addLog('Enter Database name!', 'err'); return false; }
+    if (!/^[a-zA-Z0-9_]+$/.test(config.database)) { addLog('Invalid Database name! Only letters, numbers, underscore allowed.', 'err'); return false; }
     if (!config.outputPath) { addLog('Select a backup folder first!', 'err'); return false; }
     return true;
 }
 
 async function saveSettings() {
     const config = getConfig();
+    const encPass = await zoo.encryptPassword(config.password);
     const settings = {
         connection: {
             host: config.host,
             port: config.port,
             user: config.user,
-            password: btoa(config.password),
+            password: encPass,
             database: config.database
         },
         backupFolder: config.outputPath,
@@ -575,7 +582,7 @@ async function loadSettings() {
         $('inputHost').value = settings.connection.host || '';
         $('inputPort').value = settings.connection.port || '3306';
         $('inputUser').value = settings.connection.user || '';
-        $('inputPass').value = settings.connection.password ? atob(settings.connection.password) : '';
+        $('inputPass').value = settings.connection.password ? await zoo.decryptPassword(settings.connection.password) : '';
         $('inputDB').value = settings.connection.database || '';
     }
     if (settings.backupFolder) {
@@ -696,17 +703,20 @@ async function manualBackup() {
     }
 }
 
+function escapeHtml(str) {
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+}
+
 function updateLastBackup(info) {
     const box = $('lastBackupInfo');
-    box.innerHTML = `
-        <div class="lb-label">LAST BACKUP</div>
-        <div class="lb-value success">${info.filename}</div>
-        <div style="margin-top:6px">
-            <span class="lb-label">SIZE: </span><span class="lb-value">${formatSize(info.size)}</span>
-            &nbsp;&nbsp;
-            <span class="lb-label">TIME: </span><span class="lb-value">${formatDate(info.time)}</span>
-        </div>
-    `;
+    box.innerHTML = '';
+    const lbl = document.createElement('div'); lbl.className = 'lb-label'; lbl.textContent = 'LAST BACKUP'; box.appendChild(lbl);
+    const val = document.createElement('div'); val.className = 'lb-value success'; val.textContent = info.filename; box.appendChild(val);
+    const row = document.createElement('div'); row.style.marginTop = '6px';
+    row.innerHTML = '<span class="lb-label">SIZE: </span><span class="lb-value">' + escapeHtml(formatSize(info.size)) + '</span>&nbsp;&nbsp;<span class="lb-label">TIME: </span><span class="lb-value">' + escapeHtml(formatDate(info.time)) + '</span>';
+    box.appendChild(row);
 }
 
 // ===== AUTO BACKUP =====
@@ -785,17 +795,21 @@ async function refreshHistory() {
         return;
     }
 
-    $('historyList').innerHTML = files.map(f => `
-        <div class="history-item">
-            <span class="history-icon">&#128451;</span>
-            <div class="history-info">
-                <div class="history-name">${f.name}</div>
-                <div class="history-meta">${formatDate(f.date)}</div>
-            </div>
-            <span class="history-size">${formatSize(f.size)}</span>
-            <span class="history-delete" onclick="deleteBackup('${f.path.replace(/\\/g, '\\\\')}', '${f.name}')" title="Delete">&#128465;</span>
-        </div>
-    `).join('');
+    const list = $('historyList');
+    list.innerHTML = '';
+    files.forEach(f => {
+        const item = document.createElement('div'); item.className = 'history-item';
+        const icon = document.createElement('span'); icon.className = 'history-icon'; icon.innerHTML = '&#128451;';
+        const info = document.createElement('div'); info.className = 'history-info';
+        const name = document.createElement('div'); name.className = 'history-name'; name.textContent = f.name;
+        const meta = document.createElement('div'); meta.className = 'history-meta'; meta.textContent = formatDate(f.date);
+        info.appendChild(name); info.appendChild(meta);
+        const size = document.createElement('span'); size.className = 'history-size'; size.textContent = formatSize(f.size);
+        const del = document.createElement('span'); del.className = 'history-delete'; del.innerHTML = '&#128465;'; del.title = 'Delete';
+        del.addEventListener('click', () => deleteBackup(f.path, f.name));
+        item.appendChild(icon); item.appendChild(info); item.appendChild(size); item.appendChild(del);
+        list.appendChild(item);
+    });
 }
 
 async function deleteBackup(filePath, name) {

@@ -23,6 +23,10 @@ contextBridge.exposeInMainWorld('zoo', {
   // Auto-detect
   detectHeidi: () => ipcRenderer.invoke('detect-heidi'),
 
+  // Encryption
+  encryptPassword: (text) => ipcRenderer.invoke('encrypt-password', text),
+  decryptPassword: (data) => ipcRenderer.invoke('decrypt-password', data),
+
   // App info
   getVersion: () => ipcRenderer.invoke('get-version'),
 
